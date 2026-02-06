@@ -1,0 +1,723 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>War Room: Feb 17 (Dynamic v2.3)</title>
+    
+    <!-- RESOURCES -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;700&family=Inter:wght@400;700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+    
+    <script>
+        if (typeof tailwind !== 'undefined') {
+            tailwind.config = {
+                theme: {
+                    extend: {
+                        fontFamily: {
+                            sans: ['Inter', 'sans-serif'],
+                            display: ['Chakra Petch', 'sans-serif'],
+                            mono: ['JetBrains Mono', 'monospace'],
+                        },
+                        colors: { bg: '#050505', surface: '#121212' },
+                        animation: { 'pulse-fast': 'pulse 1.5s cubic-bezier(0.4, 0, 0.6, 1) infinite' }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body { background-color: #000; color: #d4d4d8; height: 100dvh; overflow: hidden; }
+        .custom-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
+        .custom-scroll::-webkit-scrollbar-track { background: #09090b; }
+        .custom-scroll::-webkit-scrollbar-thumb { background: #27272a; border-radius: 3px; }
+        .war-panel { background: rgba(20, 20, 20, 0.6); border: 1px solid #27272a; backdrop-filter: blur(12px); transition: all 0.2s ease; position: relative; }
+        .war-panel:hover { border-color: #3f3f46; background: rgba(30, 30, 30, 0.7); }
+        .active-glow { border-color: #ef4444 !important; box-shadow: 0 0 30px rgba(220, 38, 38, 0.15); background: rgba(220, 38, 38, 0.05) !important; }
+        .neon-red { text-shadow: 0 0 15px rgba(220, 38, 38, 0.9); }
+        .neon-blue { text-shadow: 0 0 15px rgba(37, 99, 235, 0.8); }
+        input[type="checkbox"] { appearance: none; width: 1.25em; height: 1.25em; background: #09090b; border: 1px solid #3f3f46; border-radius: 4px; display: grid; place-content: center; cursor: pointer; transition: all 0.2s; }
+        input[type="checkbox"]::before { content: ""; width: 0.65em; height: 0.65em; transform: scale(0); box-shadow: inset 1em 1em #ef4444; transition: 100ms; clip-path: polygon(14% 44%, 0 65%, 50% 100%, 100% 16%, 80% 0%, 43% 62%); }
+        input[type="checkbox"]:checked { border-color: #ef4444; }
+        input[type="checkbox"]:checked::before { transform: scale(1); }
+        input[type="checkbox"]:checked + span { text-decoration: line-through; color: #52525b; }
+        .sound-btn-on { color: #f87171; border-color: rgba(248, 113, 113, 0.5) !important; background: rgba(127, 29, 29, 0.2); box-shadow: 0 0 15px rgba(220, 38, 38, 0.3); }
+        .sound-btn-off { color: #52525b; border-color: #27272a !important; background: transparent; }
+        .sound-btn-off:hover { color: #a1a1aa; border-color: #3f3f46 !important; }
+        .slot-controls { opacity: 0; transition: opacity 0.2s; }
+        .war-panel:hover .slot-controls { opacity: 1; }
+        .insert-line { height: 6px; background: transparent; margin: 4px 0; position: relative; transition: all 0.2s; cursor: pointer; z-index: 10; display: flex; align-items: center; justify-content: center; }
+        .insert-line:hover { background: rgba(239, 68, 68, 0.1); }
+        .insert-line:hover::after { content: "+ INSERT MISSION"; background: #000; color: #ef4444; border: 1px solid #ef4444; padding: 2px 8px; font-size: 10px; border-radius: 4px; font-family: 'JetBrains Mono', monospace; font-weight: bold; }
+        .highlight-pulse { animation: highlightAnim 2s ease-out; }
+        @keyframes highlightAnim { 0% { box-shadow: 0 0 0 2px #ef4444, 0 0 50px #ef4444; } 100% { box-shadow: 0 0 0 0 transparent, 0 0 0 transparent; } }
+    </style>
+</head>
+<body class="flex flex-col md:flex-row h-screen w-screen overflow-hidden bg-black text-gray-300">
+
+    <audio id="timerSound" preload="auto"><source src="sfx.mp3" type="audio/mpeg"></audio>
+
+    <!-- SIDEBAR -->
+    <aside class="flex-shrink-0 flex flex-col w-full md:w-80 border-b md:border-b-0 md:border-r border-red-900/20 bg-[#050505] z-30">
+        <div class="p-4 md:p-6 border-b border-gray-900">
+            <div class="flex justify-between md:block items-center mb-4">
+                <div>
+                    <h2 class="text-[10px] font-bold text-red-500 tracking-[0.3em] uppercase animate-pulse-fast mb-1">Mission Critical</h2>
+                    <h1 class="text-3xl md:text-4xl font-display font-bold text-white leading-none">
+                        FEB <span class="text-red-500 neon-red">17</span>
+                    </h1>
+                </div>
+                <!-- Countdown -->
+                <div class="flex gap-2 md:gap-4 md:mt-6 text-center font-mono text-white">
+                    <div><span id="cd-days" class="text-xl font-bold block">00</span><span class="text-[9px] text-gray-500">DAYS</span></div>
+                    <div class="text-lg text-gray-700 py-1">:</div>
+                    <div><span id="cd-hours" class="text-xl font-bold block">00</span><span class="text-[9px] text-gray-500">HRS</span></div>
+                    <div class="text-lg text-gray-700 py-1">:</div>
+                    <div><span id="cd-mins" class="text-xl font-bold text-red-500 block">00</span><span class="text-[9px] text-gray-500">MIN</span></div>
+                </div>
+            </div>
+
+            <!-- SEARCH BAR -->
+            <div class="relative group mb-2">
+                <input type="text" id="searchInput" placeholder="SEARCH INTEL..." onkeyup="handleSearch()" 
+                    class="w-full bg-black border border-gray-800 rounded px-3 py-2 text-xs font-mono text-red-400 focus:border-red-500 focus:outline-none placeholder-gray-700 transition-colors uppercase tracking-wider">
+                <i class="fas fa-search absolute right-3 top-2.5 text-gray-700 text-xs"></i>
+                <div id="searchResults" class="absolute left-0 right-0 top-full mt-1 bg-[#09090b] border border-gray-800 rounded max-h-48 overflow-y-auto hidden z-50 custom-scroll shadow-2xl"></div>
+            </div>
+
+            <div class="mt-4">
+                <div class="flex justify-between text-[10px] font-mono text-gray-500 mb-1.5">
+                    <span class="tracking-wider">TIMELINE CONSUMED</span>
+                    <span id="progressText" class="text-red-400 font-bold">0%</span>
+                </div>
+                <div class="w-full bg-gray-900 h-2 rounded-full overflow-hidden border border-gray-800 shadow-inner">
+                    <div id="progressBar" class="h-full bg-gradient-to-r from-red-900 via-red-600 to-red-500 w-0 transition-all duration-1000 relative"></div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="flex-1 overflow-x-auto md:overflow-y-auto custom-scroll p-2 md:p-4 bg-black/50">
+            <div class="flex md:flex-col gap-2 h-full md:h-auto" id="dateStrip"></div>
+        </div>
+
+        <div class="p-4 border-t border-gray-900 bg-black flex gap-2">
+            <button onclick="resetData()" class="flex-1 text-[10px] font-bold bg-red-900/10 hover:bg-red-900/30 border border-red-900/30 p-2 rounded text-red-500">RESET PROTOCOL</button>
+            <button onclick="exportData()" class="flex-1 text-[10px] font-bold bg-gray-900 hover:bg-gray-800 border border-gray-800 p-2 rounded text-gray-400">EXPORT</button>
+        </div>
+    </aside>
+
+    <!-- MAIN CONTENT -->
+    <main class="flex-1 flex flex-col relative overflow-hidden bg-[#000000]">
+        <section class="flex-1 overflow-y-auto custom-scroll p-4 md:p-10 pb-24 md:pb-10 scroll-smooth" id="scroller">
+            <div class="max-w-4xl mx-auto">
+                <!-- Header -->
+                <div class="sticky top-0 z-20 pb-6 bg-gradient-to-b from-black via-black to-transparent pt-2">
+                    <div class="flex flex-col md:flex-row md:items-end justify-between border-b border-gray-800 pb-4 gap-2">
+                        <div>
+                            <p class="text-gray-500 text-xs font-mono uppercase tracking-widest mb-1" id="currentFullDate">--</p>
+                            <h2 class="text-2xl md:text-4xl font-bold text-white flex items-center gap-3">
+                                <span id="focusText" class="font-display tracking-wide neon-blue">--</span>
+                            </h2>
+                        </div>
+                        <div class="flex items-center gap-3">
+                            <span class="text-[10px] font-mono text-gray-500" id="liveClock">00:00</span>
+                            <button id="soundToggle" onclick="toggleSound()" class="text-[10px] font-mono font-bold border px-3 py-1.5 rounded tracking-wider transition-all flex items-center gap-2 cursor-pointer sound-btn-off">
+                                <span>🔕 AUDIO OFFLINE</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Timeline Slots -->
+                <div id="timelineContainer" class="space-y-0 pl-4 md:pl-6 border-l-2 border-gray-900 relative mt-2 pb-20"></div>
+                
+                <div class="h-20"></div>
+            </div>
+        </section>
+        
+        <!-- Generate Report Button -->
+        <div class="absolute bottom-6 right-6 z-30">
+             <button onclick="generateSitrep()" class="px-6 py-3 bg-red-900/20 hover:bg-red-900/40 border border-red-900/50 hover:border-red-500 text-red-500 font-display font-bold tracking-[0.1em] uppercase transition-all backdrop-blur-md shadow-lg rounded">
+                Generate Sitrep
+            </button>
+        </div>
+    </main>
+
+    <!-- EDIT/ADD MODAL -->
+    <div id="editModal" class="fixed inset-0 z-50 flex items-center justify-center bg-black/90 backdrop-blur-sm hidden opacity-0 transition-opacity duration-300">
+        <div class="w-full max-w-md bg-[#09090b] border border-gray-800 p-6 shadow-2xl rounded-lg">
+            <h3 class="text-lg font-display font-bold text-white mb-4 uppercase tracking-wider border-b border-gray-800 pb-2">Modify Protocol</h3>
+            
+            <input type="hidden" id="editSlotIndex">
+            <input type="hidden" id="editMode"> <!-- 'edit' or 'add' -->
+
+            <div class="space-y-4">
+                <div>
+                    <label class="text-[10px] font-mono text-gray-500 uppercase">Mission Title</label>
+                    <input type="text" id="editTitle" class="w-full bg-black border border-gray-700 text-gray-200 text-sm p-2 rounded focus:border-red-500 focus:outline-none">
+                </div>
+                
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="text-[10px] font-mono text-gray-500 uppercase">Start Time (HH:MM)</label>
+                        <input type="time" id="editStartTime" class="w-full bg-black border border-gray-700 text-gray-200 text-sm p-2 rounded focus:border-red-500 focus:outline-none [color-scheme:dark]">
+                    </div>
+                    <div>
+                        <label class="text-[10px] font-mono text-gray-500 uppercase">Duration (Mins)</label>
+                        <input type="number" id="editDuration" class="w-full bg-black border border-gray-700 text-gray-200 text-sm p-2 rounded focus:border-red-500 focus:outline-none">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="text-[10px] font-mono text-gray-500 uppercase">Directives (Tasks)</label>
+                    <p class="text-[9px] text-gray-600 mb-1">One task per line. Format: "Task Name | Minutes"</p>
+                    <textarea id="editTasks" rows="4" class="w-full bg-black border border-gray-700 text-gray-200 text-xs font-mono p-2 rounded focus:border-red-500 focus:outline-none custom-scroll"></textarea>
+                </div>
+            </div>
+
+            <div class="flex gap-2 mt-6">
+                <button onclick="closeModal()" class="flex-1 bg-gray-800 hover:bg-gray-700 text-gray-400 py-2 text-xs font-bold rounded">CANCEL</button>
+                <button onclick="saveSlotChanges()" class="flex-1 bg-red-900/50 hover:bg-red-600 border border-red-800 text-white py-2 text-xs font-bold rounded">CONFIRM</button>
+            </div>
+            
+            <div id="deleteContainer" class="mt-2 text-center hidden">
+                <button onclick="deleteSlot()" class="text-[10px] text-red-500 hover:text-red-400 font-bold tracking-widest uppercase border border-red-900/30 bg-red-900/10 px-4 py-2 rounded transition-colors w-full">DELETE MISSION</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- SITREP MODAL -->
+    <div id="sitrepModal" class="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md hidden opacity-0 transition-opacity duration-300">
+        <div class="w-full max-w-lg mx-4 bg-[#09090b] border-2 border-red-900 shadow-[0_0_50px_rgba(220,38,38,0.2)]">
+            <div class="p-6 border-b border-gray-800 flex justify-between items-start bg-red-900/10">
+                <div>
+                    <h2 class="text-2xl font-display font-bold uppercase tracking-widest text-white">MISSION REPORT</h2>
+                    <p class="text-xs font-mono text-gray-400 mt-1">DATA ANALYSIS // <span id="sitrepDate">--</span></p>
+                </div>
+                <div class="text-4xl opacity-50">⚠️</div>
+            </div>
+            <div class="p-6 max-h-[60vh] overflow-y-auto custom-scroll">
+                <div id="sitrepStatusBox" class="mb-6 p-4 border rounded text-center">
+                    <h3 id="sitrepStatusText" class="text-2xl font-bold tracking-wide">--</h3>
+                </div>
+                <!-- RESTORED TIME CALCULATOR -->
+                <div id="sitrepContentBody"></div>
+                <div id="sitrepTimeCalc" class="mt-4 pt-4 border-t border-gray-800 hidden">
+                    <div class="flex justify-between items-center">
+                        <span class="text-xs font-mono text-gray-500 uppercase">Est. Recovery Time</span>
+                        <span id="sitrepTimeDisplay" class="text-2xl font-bold text-red-500 neon-red">0h 00m</span>
+                    </div>
+                </div>
+            </div>
+            <div class="p-4 border-t border-gray-800 bg-black">
+                <button onclick="document.getElementById('sitrepModal').classList.add('hidden')" class="w-full bg-gray-900 hover:bg-gray-800 text-gray-400 py-3 text-xs tracking-widest uppercase">DISMISS</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- DATA PRESETS ---
+        const EXAM_DATE = new Date("February 17, 2026 09:00:00");
+        const PLAN_START_DATE = new Date("February 5, 2026 00:00:00");
+
+        const STRATEGY = {
+            "2026-02-05": { subject: "INITIATION: PHYSICS", slots: [{ time: "21:00 - 23:00", title: "Optics Grind", tasks: [{text:"Ch: Light - Reflection & Refraction", min:40}, {text:"Concave Mirror Ray Diagrams", min:30}, {text:"Convex Lens Diagrams", min:20}, {text:"Mirror & Lens Numericals", min:30}]}, { time: "23:15 - 01:15", title: "Electricity Init", tasks: [{text:"Ohm's Law & Factors", min:40}, {text:"Series & Parallel Derivations", min:20}, {text:"Circuit Diagrams", min:60}]}] },
+            "2026-02-06": { subject: "SCIENCE + HISTORY", slots: [{ time: "10:30 - 13:30", title: "Physics Completion", tasks: [{text:"Heating Effect & Power", min:45}, {text:"Magnetic Effects", min:50}, {text:"Human Eye", min:45}] }, { time: "14:00 - 17:00", title: "History: Maps & Timelines", tasks: [{text:"Nationalism Dates", min:40}, {text:"India Map Work", min:45}, {text:"Chapter Summaries", min:60}, {text:"Map PYQs", min:35}] }, { time: "18:30 - 21:30", title: "Biology: Life Processes", tasks: [{text:"Nutrition", min:45}, {text:"Respiration", min:45}, {text:"Transportation", min:45}, {text:"Excretion", min:45}] }, { time: "22:00 - 01:00", title: "Chemistry: Reactions", tasks: [{text:"Chemical Rxns", min:45}, {text:"Acids Bases Salts", min:60}, {text:"Metals Non-Metals", min:60}] }] },
+            "2026-02-07": { subject: "SST HEAVY + CHEM", slots: [{ time: "10:30 - 13:30", title: "Geography Marathon", tasks: [{text:"Resources & Dev", min:40}, {text:"Agriculture", min:50}, {text:"Minerals & Energy", min:50}, {text:"Manufacturing", min:40}] }, { time: "14:00 - 17:00", title: "Chemistry: Carbon", tasks: [{text:"Carbon & Compounds", min:45}, {text:"Dot Structures", min:30}, {text:"Properties", min:45}, {text:"Soaps", min:30}] }, { time: "18:30 - 21:30", title: "Geography Maps", tasks: [{text:"Soil Types", min:20}, {text:"Dams & Rivers", min:20}, {text:"Power Plants", min:20}] }, { time: "22:00 - 01:00", title: "Bio: Reproduction", tasks: [{text:"Reproduction", min:50}, {text:"Reproductive Systems", min:40}, {text:"Flower Parts", min:20}, {text:"Contraceptives", min:20}] }] },
+            "2026-02-08": { subject: "ENGLISH + IT + BIO", slots: [{ time: "10:30 - 13:30", title: "English Literature", tasks: [{text:"Prose Summaries", min:60}, {text:"Poetry Themes", min:45}, {text:"Footprints Characters", min:45}] }, { time: "14:00 - 17:00", title: "IT: DBMS & Web", tasks: [{text:"RDBMS (SQL)", min:90}, {text:"Web Applications", min:60}] }, { time: "18:30 - 21:30", title: "English Grammar", tasks: [{text:"Tenses & Modals", min:60}, {text:"Reporting Dialogue", min:30}, {text:"Analytical Paragraph", min:30}] }, { time: "22:00 - 01:00", title: "Bio: Heredity + Env", tasks: [{text:"Heredity", min:45}, {text:"Sex Determination", min:15}, {text:"Environment", min:30}, {text:"Physics Formulas", min:30}] }] },
+            "2026-02-09": { subject: "CIVICS + ECO + IT", slots: [{ time: "10:30 - 13:30", title: "Civics Core", tasks: [{text:"Power Sharing", min:45}, {text:"Federalism", min:45}, {text:"Gender Religion Caste", min:30}, {text:"Political Parties", min:45}] }, { time: "14:00 - 17:00", title: "Economics Core", tasks: [{text:"Development", min:45}, {text:"Sectors of Economy", min:45}, {text:"Money & Credit", min:60}] }, { time: "18:30 - 21:30", title: "IT: Excel", tasks: [{text:"Electronic Spreadsheet", min:60}, {text:"What-if Analysis", min:30}, {text:"Macros", min:30}, {text:"Data Linking", min:30}] }, { time: "22:00 - 01:00", title: "SST: Globalization", tasks: [{text:"Globalization", min:60}, {text:"Outcomes of Democracy", min:40}, {text:"Review Maps", min:45}] }] },
+            "2026-02-10": { subject: "HINDI COURSE B + GRAMMAR", slots: [{ time: "10:30 - 13:30", title: "Hindi Course B Lit", tasks: [{text:"Sparsh Stories", min:90}, {text:"Sanchayan", min:60}, {text:"Writers Names", min:30}] }, { time: "14:00 - 17:00", title: "English Power Rev", tasks: [{text:"Poetry Summaries", min:60}, {text:"Unseen Passages", min:60}, {text:"Letter Format", min:30}] }, { time: "18:30 - 21:30", title: "Hindi Grammar", tasks: [{text:"Muhavare", min:30}, {text:"Padbandh", min:30}, {text:"Vakya Bhed", min:30}, {text:"Samas", min:30}] }, { time: "22:00 - 01:00", title: "Writing Skills", tasks: [{text:"Vigyapan", min:30}, {text:"Suchna", min:30}, {text:"Laghu Katha", min:30}, {text:"Anuchhed", min:30}] }] },
+            "2026-02-11": { subject: "FULL MOCK: SST", slots: [{ time: "10:30 - 13:30", title: "SST Full Mock", tasks: [{text:"Sit for 3 Hours", min:180}] }, { time: "14:00 - 17:00", title: "Mock Analysis", tasks: [{text:"Check Answers", min:90}, {text:"Re-read Weak Ch", min:90}] }, { time: "18:30 - 21:30", title: "IT Final Polish", tasks: [{text:"Employability Skills", min:60}, {text:"Review SQL", min:60}] }, { time: "22:00 - 01:00", title: "Mixed Revision", tasks: [{text:"Review Maps", min:45}, {text:"Poet Names", min:30}, {text:"IT Shortcuts", min:30}] }] },
+            "2026-02-12": { subject: "FULL MOCK: SCIENCE", slots: [{ time: "10:30 - 13:30", title: "Science Full Mock", tasks: [{text:"Attempt Sample Paper", min:160}, {text:"Time Check", min:20}] }, { time: "14:00 - 17:00", title: "Analysis", tasks: [{text:"Analyze Errors", min:60}, {text:"Ray Diagrams", min:45}, {text:"Circuit Diagrams", min:45}] }, { time: "18:30 - 21:30", title: "Setup", tasks: [{text:"Organize Maths", min:30}, {text:"Clear Desk", min:30}, {text:"Formula Rev", min:30}] }, { time: "22:00 - 01:00", title: "Maths: Pre-Game", tasks: [{text:"Real Numbers", min:60}, {text:"Polynomials", min:60}] }] },
+            "2026-02-13": { subject: "MATHS: ALGEBRA", slots: [{ time: "10:30 - 13:30", title: "Linear Equations", tasks: [{text:"Sub/Elim Methods", min:45}, {text:"Word Problems", min:60}, {text:"Consistency", min:30}] }, { time: "14:00 - 17:00", title: "Quadratic Equations", tasks: [{text:"Factorization", min:40}, {text:"Quadratic Formula", min:20}, {text:"Nature of Roots", min:30}, {text:"Word Problems", min:60}] }, { time: "18:30 - 21:30", title: "AP", tasks: [{text:"nth term", min:30}, {text:"Sum of n", min:40}, {text:"Case Study", min:50}] }, { time: "22:00 - 01:00", title: "Algebra Mixed", tasks: [{text:"PYQs Algebra", min:120}, {text:"Sample Paper Qs", min:60}] }] },
+            "2026-02-14": { subject: "MATHS: GEOMETRY", slots: [{ time: "10:30 - 13:30", title: "Triangles", tasks: [{text:"BPT Proof", min:45}, {text:"Similarity", min:30}, {text:"Ratio of Areas", min:30}, {text:"Pythagoras", min:45}] }, { time: "14:00 - 17:00", title: "Circles", tasks: [{text:"Tangents Properties", min:70}, {text:"Exemplar Qs", min:80}] }, { time: "18:30 - 21:30", title: "Coord Geometry", tasks: [{text:"Distance", min:20}, {text:"Section", min:30}, {text:"Centroid", min:15}, {text:"Collinearity", min:30}] }, { time: "22:00 - 01:00", title: "Hard Qs", tasks: [{text:"R.D. Sharma Geo", min:90}, {text:"Prove that Qs", min:60}] }] },
+            "2026-02-15": { subject: "MATHS: TRIG & MENSURATION", slots: [{ time: "09:30 - 12:30", title: "Trigonometry", tasks: [{text:"Ratios", min:30}, {text:"Table", min:20}, {text:"Identities", min:90}] }, { time: "13:00 - 16:00", title: "Apps of Trig", tasks: [{text:"Heights & Distances", min:50}, {text:"Tower Problems", min:40}] }, { time: "17:30 - 20:30", title: "Surface Areas", tasks: [{text:"Sector/Segment", min:30}, {text:"Comb Solids", min:60}, {text:"Vol Conversion", min:45}] }, { time: "21:00 - 00:00", title: "Calc Drill", tasks: [{text:"Speed Drill", min:45}, {text:"Surface Area PYQs", min:90}] }] },
+            "2026-02-16": { subject: "MATHS: FINAL SPRINT", slots: [{ time: "08:30 - 11:30", title: "Stats & Prob", tasks: [{text:"Mean/Median/Mode", min:75}, {text:"Ogive", min:30}, {text:"Probability", min:30}] }, { time: "12:00 - 15:00", title: "FULL MATHS MOCK", tasks: [{text:"Sample Paper", min:180}] }, { time: "16:00 - 19:00", title: "Final Rev", tasks: [{text:"Formulas", min:45}, {text:"Check Mock", min:45}] }, { time: "20:00 - 22:00", title: "Relax", tasks: [{text:"Pack Bag", min:30}, {text:"Sleep Early", min:90}] }] },
+            "2026-02-17": { subject: "EXAM DAY", slots: [{ time: "07:00 - 08:30", title: "Warmup", tasks: [{text:"Light Breakfast", min:20}, {text:"Formulas Only", min:30}] }, { time: "09:00 - 12:00", title: "VICTORY", tasks: [{text:"Crush the Exam", min:180}] }] }
+        };
+
+        const COMMON_SLOTS = [
+            { time: "13:30 - 14:00", title: "Refuel", type: "break", tasks: [{text:"Lunch", min:20}, {text:"No Phone", min:10}] },
+            { time: "17:00 - 18:30", title: "GYM / IRON THERAPY", type: "gym", tasks: [{text:"Heavy Lifting/Cardio", min:60}, {text:"Disconnect from study", min:15}, {text:"Shower", min:15}] },
+            { time: "21:30 - 22:00", title: "Dinner", type: "break", tasks: [{text:"Eat Light", min:20}, {text:"Hydrate", min:10}] }
+        ];
+
+        // --- STATE MANAGEMENT ---
+        let state = {
+            schedule: null, // Will be initialized
+            tasks: JSON.parse(localStorage.getItem('war_tasks')) || {},
+            selectedDate: "2026-02-05",
+            soundEnabled: false
+        };
+
+        let nextAlarmTime = null;
+
+        // --- INITIALIZATION ---
+        function flattenSchedule() {
+            const flatSchedule = {};
+            Object.keys(STRATEGY).forEach(date => {
+                const dayPlan = STRATEGY[date];
+                let mergedSlots = [];
+                const s = dayPlan.slots;
+
+                if (date === "2026-02-05" || date === "2026-02-17") {
+                    mergedSlots = [...dayPlan.slots];
+                } 
+                else if (date === "2026-02-15") {
+                     mergedSlots = [{ time: "09:00 - 09:30", title: "Wake Up Protocol", tasks: [{text:"Hydrate", min:5}, {text:"Cold Shower", min:15}, {text:"Planning", min:10}] }, s[0], { time: "12:30 - 13:00", title: "Refuel", type: "break", tasks: [{text:"Lunch", min:20}, {text:"No Phone", min:10}] }, s[1], { time: "16:00 - 17:30", title: "GYM / IRON THERAPY", type: "gym", tasks: [{text:"Heavy Lifting", min:60}, {text:"Shower", min:30}] }, s[2], { time: "20:30 - 21:00", title: "Dinner", type: "break", tasks: [{text:"Eat Light", min:30}] }, s[3]];
+                }
+                else if (date === "2026-02-16") {
+                    mergedSlots = [{ time: "08:00 - 08:30", title: "Wake Up", tasks: [{text:"Routine", min:30}] }, s[0], { time: "11:30 - 12:00", title: "Refuel", type: "break", tasks: [{text:"Lunch", min:30}] }, s[1], { time: "15:00 - 16:00", title: "Light Walk", tasks: [{text:"Relax nerves", min:30}, {text:"No Heavy Gym", min:30}] }, s[2], { time: "19:00 - 20:00", title: "Dinner", tasks: [] }, s[3]];
+                } 
+                else {
+                    mergedSlots = [{ time: "10:00 - 10:30", title: "Wake Up Protocol", tasks: [{text:"Hydrate", min:5}, {text:"Cold Shower", min:15}, {text:"Planning", min:10}] }, s[0], COMMON_SLOTS[0], s[1], COMMON_SLOTS[1], s[2], COMMON_SLOTS[2], s[3]];
+                }
+                
+                flatSchedule[date] = {
+                    subject: dayPlan.subject,
+                    slots: mergedSlots
+                };
+            });
+            return flatSchedule;
+        }
+
+        if (localStorage.getItem('war_schedule')) {
+            state.schedule = JSON.parse(localStorage.getItem('war_schedule'));
+        } else {
+            state.schedule = flattenSchedule();
+        }
+
+        // --- CORE FUNCTIONS ---
+        function init() {
+            renderDateStrip();
+            selectDate(state.selectedDate);
+            setInterval(updateCountdown, 1000);
+            updateCountdown();
+            
+            setInterval(() => {
+                const now = new Date();
+                document.getElementById('liveClock').innerText = now.toLocaleTimeString('en-US', {hour12: false, hour: '2-digit', minute:'2-digit', second:'2-digit'});
+                if (state.soundEnabled && nextAlarmTime && now >= nextAlarmTime) {
+                    playAlarm();
+                    nextAlarmTime = null; 
+                    renderTimeline(); 
+                }
+            }, 1000);
+            
+            setInterval(renderTimeline, 15000);
+        }
+
+        function saveData() {
+            localStorage.setItem('war_schedule', JSON.stringify(state.schedule));
+            localStorage.setItem('war_tasks', JSON.stringify(state.tasks));
+        }
+
+        function resetData() {
+            if(confirm("Factory Reset: This will wipe all progress and custom edits. Proceed?")) {
+                localStorage.clear();
+                location.reload();
+            }
+        }
+        
+        function exportData() {
+            const data = { schedule: state.schedule, tasks: state.tasks };
+            const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(data));
+            const downloadAnchorNode = document.createElement('a');
+            downloadAnchorNode.setAttribute("href", dataStr);
+            downloadAnchorNode.setAttribute("download", "war_room_backup.json");
+            document.body.appendChild(downloadAnchorNode);
+            downloadAnchorNode.click();
+            downloadAnchorNode.remove();
+        }
+
+        // --- UI RENDERING ---
+        function selectDate(dateStr) {
+            state.selectedDate = dateStr;
+            renderDateStrip();
+            const dayPlan = state.schedule[dateStr];
+            if (!dayPlan) return;
+
+            const d = new Date(dateStr);
+            document.getElementById('currentFullDate').innerText = d.toLocaleDateString('en-US', {weekday:'long', month:'long', day:'numeric'}).toUpperCase();
+            const subjectTitle = document.getElementById('focusText');
+            subjectTitle.innerText = dayPlan.subject;
+            
+            subjectTitle.className = "font-display tracking-wide";
+            if(dayPlan.subject.includes("MATHS")) subjectTitle.classList.add("neon-red", "text-red-500");
+            else if(dayPlan.subject.includes("MOCK")) subjectTitle.classList.add("text-purple-400");
+            else subjectTitle.classList.add("neon-blue", "text-blue-500");
+
+            renderTimeline();
+        }
+
+        function renderDateStrip() {
+            const strip = document.getElementById('dateStrip');
+            strip.innerHTML = '';
+            Object.keys(state.schedule).sort().forEach(dStr => {
+                const d = new Date(dStr), dayName = d.toLocaleDateString('en-US', {weekday: 'short'}).toUpperCase(), dateNum = d.getDate();
+                const isSelected = dStr === state.selectedDate;
+                let borderColor = "border-gray-800 hover:border-gray-600", textColor = "text-gray-500", bgClass = "bg-black/40";
+                if (dStr >= "2026-02-13" && dStr < "2026-02-17") { borderColor = "border-red-900/50 hover:border-red-800"; textColor = "text-red-800"; }
+                if (isSelected) { borderColor = "border-red-500"; textColor = "text-white"; bgClass = "bg-red-900/10"; }
+
+                const btn = document.createElement('button');
+                btn.className = `flex-shrink-0 group transition-all duration-200 rounded-lg border ${borderColor} ${bgClass} w-14 h-16 flex flex-col items-center justify-center md:w-full md:h-auto md:flex-row md:justify-between md:px-5 md:py-4 md:items-center`;
+                btn.onclick = () => selectDate(dStr);
+                btn.innerHTML = `<div class="flex flex-col md:flex-row md:items-center md:gap-3"><span class="text-[10px] md:text-xs font-bold ${isSelected ? 'text-red-400' : 'text-gray-600'}">${dayName}</span><span class="text-lg md:text-sm font-display font-bold md:font-mono ${isSelected ? 'text-white' : 'text-gray-500 group-hover:text-gray-300'}">${dateNum}</span></div>`;
+                strip.appendChild(btn);
+            });
+        }
+
+        function renderTimeline() {
+            const container = document.getElementById('timelineContainer');
+            container.innerHTML = '';
+            const dayPlan = state.schedule[state.selectedDate];
+            if(!dayPlan) return;
+            
+            const now = new Date();
+            dayPlan.slots.forEach((slot, idx) => {
+                let isActive = false, isPassed = false;
+                if(slot.time) {
+                    const [startStr, endStr] = slot.time.split(' - ');
+                    const slotStart = parseDate(state.selectedDate, startStr);
+                    const slotEnd = parseDate(state.selectedDate, endStr);
+                    
+                    // HANDLE DAY CROSSING (Overnight slots)
+                    if (slotEnd < slotStart) {
+                        slotEnd.setDate(slotEnd.getDate() + 1);
+                    }
+
+                    if (now >= slotStart && now < slotEnd) {
+                        isActive = true;
+                        if (!nextAlarmTime || nextAlarmTime.getTime() !== slotEnd.getTime()) nextAlarmTime = slotEnd;
+                    } else if (now >= slotEnd) {
+                        isPassed = true;
+                    }
+                }
+
+                // UPDATED VISUAL LOGIC: Active takes precedence over Passed
+                let opacity = 'opacity-100';
+                if (isPassed && !isActive) opacity = 'opacity-40 grayscale blur-[1px]';
+                
+                let border = isActive ? 'border-red-500' : 'border-gray-800';
+                let bg = isActive ? 'bg-red-900/10' : 'bg-[#0f0f0f]/80';
+                let glow = isActive ? 'active-glow' : '';
+                
+                if(slot.type === 'gym') {
+                    border = isActive ? 'border-blue-500' : 'border-gray-800';
+                    if(isActive) bg = 'bg-blue-900/10';
+                }
+
+                const tasksHtml = (slot.tasks || []).map((t, i) => {
+                    const tid = `${state.selectedDate}-${idx}-${i}`;
+                    const checked = state.tasks[tid] ? 'checked' : '';
+                    return `<label class="flex items-start gap-3 p-2 hover:bg-white/5 cursor-pointer group rounded transition-colors"><input type="checkbox" onchange="toggleTask('${tid}')" ${checked}><span class="text-sm text-gray-300 font-mono leading-tight group-hover:text-white transition-colors ${checked ? 'line-through text-gray-600' : ''}">${t.text}</span></label>`;
+                }).join('');
+
+                const slotHtml = `
+                    <div id="${isActive ? 'activeSlot' : 'slot-'+idx}" class="relative pb-6 ${opacity} transition-all duration-500 group/panel">
+                        ${idx === 0 ? '' : `<div class="insert-line" onclick="openEditModal(${idx}, 'add')"></div>`}
+                        <div class="absolute -left-[29px] top-6 w-3 h-3 rounded-full ${isActive ? 'bg-red-500 animate-pulse shadow-[0_0_10px_#ef4444]' : 'bg-gray-800'} border-2 border-black z-10 transition-colors"></div>
+                        <div class="war-panel p-5 md:p-6 rounded-xl ${border} ${bg} ${glow}">
+                            <div class="flex flex-col md:flex-row md:items-center justify-between mb-4 border-b border-white/5 pb-3 gap-2">
+                                <h3 class="text-white font-bold text-base md:text-lg uppercase tracking-wider">${slot.title}</h3>
+                                <div class="flex items-center gap-2">
+                                    <span class="text-[11px] font-mono text-red-300 bg-black/40 px-2.5 py-1 rounded border border-red-900/30">${slot.time}</span>
+                                    <button onclick="openEditModal(${idx}, 'edit')" class="slot-controls text-gray-500 hover:text-white px-2"><i class="fas fa-pen text-xs"></i></button>
+                                </div>
+                            </div>
+                            <div class="space-y-1">${tasksHtml}</div>
+                        </div>
+                        ${idx === dayPlan.slots.length - 1 ? `<div class="insert-line" onclick="openEditModal(${idx+1}, 'add')"></div>` : ''}
+                    </div>`;
+                container.innerHTML += slotHtml;
+            });
+            
+            const activeEl = document.getElementById('activeSlot');
+            if(activeEl && !window.hasScrolledToActive) {
+                setTimeout(() => activeEl.scrollIntoView({behavior:'smooth', block:'center'}), 300);
+                window.hasScrolledToActive = true; 
+            }
+        }
+
+        // --- EDIT & LOGIC ENGINE ---
+        function openEditModal(index, mode) {
+            const modal = document.getElementById('editModal');
+            const dayPlan = state.schedule[state.selectedDate];
+            const deleteContainer = document.getElementById('deleteContainer');
+            
+            document.getElementById('editSlotIndex').value = index;
+            document.getElementById('editMode').value = mode;
+            modal.classList.remove('hidden');
+            setTimeout(() => modal.classList.remove('opacity-0'), 10);
+
+            if (mode === 'edit') {
+                const slot = dayPlan.slots[index];
+                document.getElementById('editTitle').value = slot.title;
+                const [startStr, endStr] = slot.time.split(' - ');
+                document.getElementById('editStartTime').value = startStr;
+                
+                const s = parseDate(state.selectedDate, startStr);
+                const e = parseDate(state.selectedDate, endStr);
+                if(e < s) e.setDate(e.getDate() + 1);
+                const dur = (e - s) / 60000;
+                
+                document.getElementById('editDuration').value = dur;
+                document.getElementById('editTasks').value = slot.tasks.map(t => `${t.text}${t.min ? ' | '+t.min : ''}`).join('\n');
+                deleteContainer.classList.remove('hidden');
+            } else {
+                let suggestedStart = "10:00";
+                if (index > 0 && dayPlan.slots[index-1]) {
+                    const prevSlot = dayPlan.slots[index-1];
+                    suggestedStart = prevSlot.time.split(' - ')[1];
+                }
+                document.getElementById('editTitle').value = "New Objective";
+                document.getElementById('editStartTime').value = suggestedStart;
+                document.getElementById('editDuration').value = 30; 
+                document.getElementById('editTasks').value = "Task 1 | 30";
+                deleteContainer.classList.add('hidden');
+            }
+        }
+
+        function closeModal() {
+            const modal = document.getElementById('editModal');
+            modal.classList.add('opacity-0');
+            setTimeout(() => modal.classList.add('hidden'), 300);
+        }
+
+        function saveSlotChanges() {
+            const index = parseInt(document.getElementById('editSlotIndex').value);
+            const mode = document.getElementById('editMode').value;
+            const title = document.getElementById('editTitle').value;
+            const startTimeStr = document.getElementById('editStartTime').value;
+            const duration = parseInt(document.getElementById('editDuration').value);
+            const taskText = document.getElementById('editTasks').value;
+
+            if(!title || !startTimeStr || isNaN(duration)) { alert("Invalid Input"); return; }
+
+            const tasks = taskText.split('\n').filter(l => l.trim()).map(l => {
+                const parts = l.split('|');
+                return { text: parts[0].trim(), min: parts[1] ? parseInt(parts[1]) : 30 };
+            });
+
+            const dayPlan = state.schedule[state.selectedDate];
+            const startObj = parseDate(state.selectedDate, startTimeStr);
+            const endObj = new Date(startObj.getTime() + duration * 60000);
+            const endTimeStr = formatTime(endObj);
+            const newTimeStr = `${startTimeStr} - ${endTimeStr}`;
+
+            if (mode === 'edit') {
+                const oldSlot = dayPlan.slots[index];
+                if (index < dayPlan.slots.length - 1) {
+                    const nextSlot = dayPlan.slots[index + 1];
+                    const nextStartStr = nextSlot.time.split(' - ')[0];
+                    const nextStartObj = parseDate(state.selectedDate, nextStartStr);
+                    if (endObj > nextStartObj) {
+                        const shiftMs = endObj.getTime() - nextStartObj.getTime();
+                        shiftSubsequentSlots(index + 1, shiftMs);
+                    }
+                }
+                dayPlan.slots[index] = { title, time: newTimeStr, tasks, type: oldSlot.type };
+            } else {
+                const newSlot = { title, time: newTimeStr, tasks };
+                dayPlan.slots.splice(index, 0, newSlot);
+                if (index < dayPlan.slots.length - 1) {
+                    const nextSlot = dayPlan.slots[index + 1];
+                    const nextStartStr = nextSlot.time.split(' - ')[0];
+                    const nextStartObj = parseDate(state.selectedDate, nextStartStr);
+                    if (endObj > nextStartObj) {
+                        const shiftMs = endObj.getTime() - nextStartObj.getTime();
+                        shiftSubsequentSlots(index + 1, shiftMs);
+                    }
+                }
+            }
+            saveData();
+            closeModal();
+            renderTimeline();
+        }
+
+        // --- ROBUST DELETE FUNCTION ---
+        function deleteSlot() {
+            try {
+                if(!confirm("Delete this slot? Subsequent missions will move UP to fill the gap.")) return;
+                
+                const indexStr = document.getElementById('editSlotIndex').value;
+                if(indexStr === "") return;
+                const index = parseInt(indexStr);
+                
+                const dayPlan = state.schedule[state.selectedDate];
+                if (!dayPlan || !dayPlan.slots[index]) return;
+
+                const slot = dayPlan.slots[index];
+
+                // 1. Calculate duration
+                const [s, e] = slot.time.split(' - ');
+                const sObj = parseDate(state.selectedDate, s);
+                const eObj = parseDate(state.selectedDate, e);
+                // Handle midnight crossing for correct duration calculation
+                if(eObj < sObj) eObj.setDate(eObj.getDate()+1);
+                
+                const durationMs = eObj - sObj;
+
+                // 2. Remove
+                dayPlan.slots.splice(index, 1);
+                
+                // 3. Shift remaining slots (if any)
+                if (index < dayPlan.slots.length) {
+                    shiftSubsequentSlots(index, -durationMs);
+                }
+                
+                saveData();
+                closeModal();
+                renderTimeline();
+            } catch(e) {
+                console.error("Delete failed", e);
+                alert("Error deleting slot. Reset protocol if issue persists.");
+            }
+        }
+
+        function shiftSubsequentSlots(startIndex, deltaMs) {
+            const dayPlan = state.schedule[state.selectedDate];
+            for (let i = startIndex; i < dayPlan.slots.length; i++) {
+                const slot = dayPlan.slots[i];
+                const [s, e] = slot.time.split(' - ');
+                
+                let sObj = parseDate(state.selectedDate, s);
+                let eObj = parseDate(state.selectedDate, e);
+                
+                sObj = new Date(sObj.getTime() + deltaMs);
+                eObj = new Date(eObj.getTime() + deltaMs);
+                
+                dayPlan.slots[i].time = `${formatTime(sObj)} - ${formatTime(eObj)}`;
+            }
+        }
+
+        // --- SEARCH ENGINE ---
+        function handleSearch() {
+            const query = document.getElementById('searchInput').value.toLowerCase();
+            const resultsDiv = document.getElementById('searchResults');
+            resultsDiv.innerHTML = '';
+            
+            if (query.length < 2) { resultsDiv.classList.add('hidden'); return; }
+
+            resultsDiv.classList.remove('hidden');
+            let found = false;
+
+            Object.keys(state.schedule).sort().forEach(date => {
+                const day = state.schedule[date];
+                if(day.subject.toLowerCase().includes(query)) {
+                    addResult(resultsDiv, date, -1, `SUBJECT: ${day.subject}`, "text-red-400"); found = true;
+                }
+                day.slots.forEach((slot, sIdx) => {
+                    if(slot.title.toLowerCase().includes(query)) {
+                        addResult(resultsDiv, date, sIdx, `SLOT: ${slot.title}`, "text-white"); found = true;
+                    }
+                    slot.tasks.forEach(task => {
+                        if(task.text.toLowerCase().includes(query)) {
+                            addResult(resultsDiv, date, sIdx, `TASK: ${task.text}`, "text-gray-400"); found = true;
+                        }
+                    });
+                });
+            });
+
+            if(!found) resultsDiv.innerHTML = '<div class="p-3 text-xs text-gray-600 font-mono">NO INTEL FOUND</div>';
+        }
+
+        function addResult(container, date, slotIdx, text, colorClass) {
+            const div = document.createElement('div');
+            const dateObj = new Date(date);
+            const dateFmt = dateObj.toLocaleDateString('en-US', {month:'short', day:'numeric'});
+            div.className = "p-3 border-b border-gray-800 hover:bg-gray-800 cursor-pointer flex justify-between items-center group";
+            div.innerHTML = `<span class="text-xs font-mono font-bold ${colorClass}">${text}</span><span class="text-[10px] text-gray-600 group-hover:text-gray-400">${dateFmt}</span>`;
+            div.onclick = () => {
+                selectDate(date);
+                document.getElementById('searchResults').classList.add('hidden');
+                if(slotIdx >= 0) {
+                    setTimeout(() => {
+                        const el = document.getElementById(`slot-${slotIdx}`) || document.getElementById('activeSlot');
+                        if(el) el.scrollIntoView({behavior:'smooth', block:'center'});
+                    }, 100);
+                }
+            };
+            container.appendChild(div);
+        }
+
+        // --- REPORTING ---
+        function generateSitrep() {
+            const modal = document.getElementById('sitrepModal');
+            const dayPlan = state.schedule[state.selectedDate];
+            if(!dayPlan) return;
+            
+            let incomplete = [];
+            let totalMinutes = 0; // RE-ADDED: Accumulator for time
+
+            dayPlan.slots.forEach((slot, sIdx) => {
+                slot.tasks.forEach((task, tIdx) => {
+                    const tid = `${state.selectedDate}-${sIdx}-${tIdx}`;
+                    if(!state.tasks[tid]) {
+                        incomplete.push(task.text);
+                        // RE-ADDED: Calculate minutes (default to 30 if undefined)
+                        totalMinutes += (task.min || 30);
+                    }
+                });
+            });
+
+            document.getElementById('sitrepDate').innerText = state.selectedDate;
+            const content = document.getElementById('sitrepContentBody');
+            const timeCalcDiv = document.getElementById('sitrepTimeCalc');
+            const timeDisplay = document.getElementById('sitrepTimeDisplay');
+            
+            if(incomplete.length > 0) {
+                document.getElementById('sitrepStatusText').innerText = "MISSION COMPROMISED";
+                document.getElementById('sitrepStatusText').className = "text-2xl font-bold text-red-500 neon-red";
+                document.getElementById('sitrepStatusBox').className = "mb-6 p-4 border border-red-500/50 bg-red-900/10 rounded text-center";
+                content.innerHTML = `<ul class="space-y-2 text-sm font-mono text-gray-300">${incomplete.map(t => `<li class="flex gap-2"><span class="text-red-500">></span> ${t}</li>`).join('')}</ul>`;
+                
+                // RE-ADDED: Display logic
+                const h = Math.floor(totalMinutes / 60);
+                const m = totalMinutes % 60;
+                timeDisplay.innerText = `${h}h ${m}m`;
+                timeCalcDiv.classList.remove('hidden');
+
+            } else {
+                document.getElementById('sitrepStatusText').innerText = "ALL SYSTEMS NOMINAL";
+                document.getElementById('sitrepStatusText').className = "text-2xl font-bold text-green-500 neon-blue";
+                document.getElementById('sitrepStatusBox').className = "mb-6 p-4 border border-green-500/50 bg-green-900/10 rounded text-center";
+                content.innerHTML = `<div class="text-center text-green-400 font-mono text-sm">Ready for next cycle.</div>`;
+                timeCalcDiv.classList.add('hidden');
+            }
+
+            modal.classList.remove('hidden');
+            setTimeout(() => modal.classList.remove('opacity-0'), 10);
+        }
+
+        function parseDate(dateStr, timeStr) { const d = new Date(dateStr); const [h, m] = timeStr.split(':').map(Number); d.setHours(h, m, 0, 0); return d; }
+        function formatTime(dateObj) { return dateObj.toLocaleTimeString('en-GB', {hour: '2-digit', minute:'2-digit'}); }
+        function toggleTask(tid) { state.tasks[tid] = !state.tasks[tid]; saveData(); }
+        
+        function toggleSound() {
+            state.soundEnabled = !state.soundEnabled;
+            const btn = document.getElementById('soundToggle');
+            btn.className = state.soundEnabled ? "text-[10px] font-mono font-bold border px-3 py-1.5 rounded tracking-wider transition-all flex items-center gap-2 cursor-pointer sound-btn-on" : "text-[10px] font-mono font-bold border px-3 py-1.5 rounded tracking-wider transition-all flex items-center gap-2 cursor-pointer sound-btn-off";
+            btn.innerHTML = state.soundEnabled ? "<span>🔔 AUDIO ONLINE</span>" : "<span>🔕 AUDIO OFFLINE</span>";
+            if(state.soundEnabled) playAlarm();
+        }
+        function playAlarm() { document.getElementById('timerSound').play().catch(e => console.log(e)); }
+        
+        function updateCountdown() {
+            const now = new Date(), diff = EXAM_DATE - now;
+            const progress = Math.min(100, Math.max(0, ((now - PLAN_START_DATE) / (EXAM_DATE - PLAN_START_DATE)) * 100));
+            document.getElementById('progressBar').style.width = `${progress}%`;
+            document.getElementById('progressText').innerText = `${progress.toFixed(1)}%`;
+            if (diff < 0) return;
+            const d = Math.floor(diff / 86400000), h = Math.floor((diff % 86400000) / 3600000), m = Math.floor((diff % 3600000) / 60000);
+            document.getElementById('cd-days').innerText = d < 10 ? '0'+d : d;
+            document.getElementById('cd-hours').innerText = h < 10 ? '0'+h : h;
+            document.getElementById('cd-mins').innerText = m < 10 ? '0'+m : m;
+        }
+
+        init();
+    </script>
+</body>
+</html>
